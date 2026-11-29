@@ -46,7 +46,7 @@ IG_TOKEN_EXPIRES = "2027-01-20"
 # Meta lead forms ("id:name", comma-separated), read every 5 minutes. Needs the META_PAGE_TOKEN secret (a Page token
 # with leads_retrieval) and LOOPS_API_KEY: each lead's email (and phone) goes into Loops. No WhatsApp is sent:
 # lead-form leads are followed up on Instagram.
-LEAD_FORMS = "980030121464233:Redlight lead form (H12)"
+LEAD_FORMS = "980030121464233:Redlight lead form (H12), 2257537098491790:Warm IG lead form $199 (29 Nov)"
 
 # The staff Telegram bot (src/tgbot.js): Chatwoot posts each new Telegram message to /tg-bot and the worker
 # answers in seconds from the CX playbook and the Reverse Academy. Off until the ANTHROPIC_API_KEY and ZOEY_BOT_KEY

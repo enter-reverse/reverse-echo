@@ -17,6 +17,7 @@ crons = ["* * * * *", "*/5 * * * *"]
 DRY_RUN = "0"
 # "on" = also send day-1 follow-ups. Off since 23 Nov 1:19am: Cloudflare sends only the first message in a chat,
 # and the CX chat (Claude) sends every follow-up, so one sender sees the whole conversation (the user).
+AUTO_REPLY = "off"
 FOLLOWUPS = "off"
 # "on" = "You're welcome! Always happy to help :)" once per chat after a thank-you. Off since 23 Nov 1:19am (same reason).
 THANK_YOU = "off"
@@ -30,12 +31,12 @@ TEMPLATE_LANGUAGE = "en"
 # the buyer's journey. PASS_ALERT_CONV = the team's chats with Zoey's number (Elijah 410, Andre 94, Gordon 433), comma-separated;
 # the first holds the running total; "" switches it off.
 # PASS_BASE_TOTAL is used only until a "Total: N" message exists in that chat (61, confirmed 22 Nov 2026).
-PASS_ALERT_CONV = "410,94,433"
+PASS_ALERT_CONV = ""
 PASS_BASE_TOTAL = "61"
 
 # "on" = WhatsApp the owner when a customer is still unanswered at 10 and 20 minutes, or a TRIAL or claim
 # message got no auto-reply within 5 minutes. They go to the owner's own chat with the CX line:
-ALERTS = "on"
+ALERTS = "off"
 ALERT_CONVERSATION = "410,94,433"
 
 # Reminders from Zoey's number (src/reminders.js), 10:00am Singapore time. Who gets them: Elijah (410), Andre (94) and Gordon (433).

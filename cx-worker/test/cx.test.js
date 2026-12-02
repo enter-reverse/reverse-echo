@@ -60,6 +60,16 @@ test("a fresh website claim and a TRIAL message each get their reply once, and a
   assert.equal(f.sent.length, 2, "never replies twice");
 });
 
+test("with auto-replies switched off (AUTO_REPLY = \"off\"), a claim and a TRIAL message get nothing", async () => {
+  const f = fake({
+    open: [conv(1, INBOX.waCx, "glory santosh"), conv(2, INBOX.instagram, "🍀")],
+    threads: { 1: [msg(11, 0, CLAIM, 120)], 2: [msg(21, 0, "TRIAL", 90)] },
+  });
+  const s = await go(f, { autoReplies: false });
+  assert.equal(f.sent.length, 0);
+  assert.equal(s.autoSent, 0);
+});
+
 test("no auto-reply where we've already written, on the store's WhatsApp, to stale messages, or in dry run", async () => {
   const threads = {
     1: [msg(11, 0, CLAIM, 600), msg(12, 1, "Hi!", 500), msg(13, 0, "trial", 120)], // we've written here

@@ -29,6 +29,9 @@ export async function run(env, { fetchImpl = fetch, log = console.log, now = Mat
     options: {
       // Anything other than an explicit "0"/"false" is a dry run, so a missing setting can never send.
       dryRun: !(env.DRY_RUN === "0" || env.DRY_RUN === "false"),
+      // The first-message auto-replies (TRIAL, website claims, IG ad taps). Off from 2 Dec 2026 (Elijah: Zoey replies
+      // to everything in Chatwoot; Cloudflare only DMs people who comment TRIAL, which is reverse-echo).
+      autoReplies: env.AUTO_REPLY !== "off",
       // Follow-ups are checked every 10 minutes, and only when switched on.
       followups: env.FOLLOWUPS === "on" && Math.floor(now / 60) % 10 === 0,
       // The once-per-chat "You're welcome!" (off since 23 Nov: Cloudflare sends only the first message).

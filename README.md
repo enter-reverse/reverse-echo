@@ -79,7 +79,9 @@ On Cloudflare Workers (`worker/`), started every minute by Cloudflare's timer, s
 
 The free Cloudflare plan allows 50 outgoing calls per run, so each pass is capped (20 posts, 6 DM-thread reads, 5 sends); anything over that is handled a minute later.
 
-## The CX watcher (`cx-worker/`, live for auto-replies)
+## The CX watcher (`cx-worker/`)
+
+**Since 2 Dec 2026 it writes to no customer** (Elijah: Zoey replies to everything in Chatwoot; Cloudflare only DMs people who comment TRIAL, which is Echo above). `AUTO_REPLY`, `ALERTS` and the pass counter (`PASS_ALERT_CONV`) are off in `cx-worker/wrangler.toml`. What still runs: the Shopify `paid` labels, lead forms into Loops, the token reminder and the staff Telegram bot. The sections below describe each part as built.
 
 A second Worker that does the two things in customer chats that are pure templates, around the clock. It is a port of the watcher that ran inside the CX chat (`cx-watch/`), and its tests check every template against that script's own output.
 

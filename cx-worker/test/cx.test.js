@@ -477,3 +477,29 @@ test("Instagram auto-replies never sign '- Zoey' (Echo's DM already did); WhatsA
   assert.ok(!/-\s*Zoey\s*$/.test(by[60]), "Instagram: no sign-off");
   assert.ok(/- Zoey$/.test(by[61]), "WhatsApp first reply: signed");
 });
+
+test("the lead form's Instagram message gets the welcome, on Instagram only", () => {
+  for (const text of ["Hi! I'm interested in your business.", "Hey, we're interested in your business. Can you tell me more?", "I'm interested in learning more about your business"]) {
+    assert.equal(kindOf(text, INBOX.instagram), "leadform", text);
+    assert.equal(kindOf(text, INBOX.waCx), null, text);
+  }
+  assert.equal(kindOf("Are you interested in a business partnership with our brand? We work with many studios...".repeat(3), INBOX.instagram), null);
+  const body = tpl("leadform", "");
+  assert.match(body, /^Hi, it's Zoey from Reverse! You're in/);
+  assert.match(body, /welcometoreverse\?utm_source=instagram&utm_campaign=leadform_welcome/);
+  assert.doesNotMatch(body, /- Zoey/);
+});
+
+test("the lead form's Instagram message is answered only once LEADFORM_IG is on", async () => {
+  const LF = "Hi! I'm interested in your business.";
+  const make = () => fake({ open: [conv(30, INBOX.instagram, "x")], threads: { 30: [msg(1, 0, LF, 60)] } });
+  const off = make();
+  await go(off);
+  assert.equal(off.sent.length, 0);
+  const on = make();
+  await go(on, { leadformIg: true });
+  assert.deepEqual(on.sent.map((x) => x.content), [tpl("leadform", "")]);
+  assert.deepEqual(on.labels, { 30: ["lead-form"] });
+  await go(on, { leadformIg: true });
+  assert.equal(on.sent.length, 1, "never twice");
+});

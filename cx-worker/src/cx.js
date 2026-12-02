@@ -49,12 +49,13 @@ const CHANNEL = { [INBOX.instagram]: "Instagram", [INBOX.waCx]: "WhatsApp", [INB
  * @param {boolean} deps.options.followups   run the day-1 follow-ups (default false)
  * @param {object}  [deps.options.templates] { day3: bool, day5: bool, language } - which template follow-ups to run (default none)
  * @param {object}  [deps.options.alerts]  { conversation, account } - where alerts go (default: no alerts)
+ * @param {boolean} [deps.options.leadformIg] answer the lead form's Instagram message with the welcome (default false)
  * @param {number}  deps.options.now         unix seconds
  * @param {number}  [deps.options.freshSecs] only auto-reply to messages newer than this (default 15 min)
  * @param {number}  [deps.options.minAgeSecs] and older than this (default 0: answer on the next pass)
  */
 export async function tick({ api, options = {}, log = console.log }) {
-  const { dryRun = true, followups = false, thanks = false, templates = {}, alerts = null, now = Math.floor(Date.now() / 1000), freshSecs = 15 * 60, minAgeSecs = 0, maxThreads = 15, maxSends = 5 } = options;
+  const { dryRun = true, followups = false, thanks = false, leadformIg = false, templates = {}, alerts = null, now = Math.floor(Date.now() / 1000), freshSecs = 15 * 60, minAgeSecs = 0, maxThreads = 15, maxSends = 5 } = options;
   const summary = { checked: 0, autoSent: 0, followupsSent: 0, templatesSent: 0, alertsSent: 0, skipped: 0, errors: [] };
   const tag = dryRun ? "[dry run] " : "";
   let threads = 0;
@@ -103,6 +104,7 @@ export async function tick({ api, options = {}, log = console.log }) {
       }
       if (!hit) continue;
       const kind = kindOf(hit.content, c.inbox_id);
+      if (kind === "leadform" && !leadformIg) continue; // off until LEADFORM_IG = "on"
       if (sends >= maxSends) { summary.skipped++; continue; }
       sends++;
       if (dryRun) { log(`${tag}would send the ${kind} reply in conversation ${cid}`); continue; }
@@ -116,7 +118,7 @@ export async function tick({ api, options = {}, log = console.log }) {
       read.delete(cid); // answered: nothing to alert about
       summary.autoSent++;
       log(`AUTO-SENT ${kind} reply in conversation ${cid}`);
-      await api.addLabels(cid, kind === "trial" ? ["trial"] : kind === "red_info" ? ["enquiry"] : kind === "duo" ? ["claim", "duo"] : ["claim"]).catch((e) =>
+      await api.addLabels(cid, kind === "trial" ? ["trial"] : kind === "red_info" ? ["enquiry"] : kind === "leadform" ? ["lead-form"] : kind === "duo" ? ["claim", "duo"] : ["claim"]).catch((e) =>
         summary.errors.push(`labels on ${cid}: ${e.message}`),
       );
     } catch (err) {

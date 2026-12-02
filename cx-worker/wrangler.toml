@@ -44,9 +44,18 @@ REMINDER_CONVERSATIONS = "410,94,433"
 # After renewing the token, set this to the new date.
 IG_TOKEN_EXPIRES = "2027-01-20"
 # Meta lead forms ("id:name", comma-separated), read every 5 minutes. Needs the META_PAGE_TOKEN secret (a Page token
-# with leads_retrieval) and LOOPS_API_KEY: each lead's email (and phone) goes into Loops. No WhatsApp is sent:
-# lead-form leads are followed up on Instagram.
+# with leads_retrieval). With LOOPS_API_KEY each lead goes into Loops; with LEAD_TEMPLATE each lead with a phone number
+# gets that WhatsApp template from Zoey's CX number, 9am to 9pm Singapore time, once (the "lead-form" label).
+# The user, 2 Dec 2026: "lets do all 3 now" (email from Loops, this WhatsApp, and the Instagram reply).
 LEAD_FORMS = "980030121464233:Redlight lead form (H12), 2257537098491790:Warm IG lead form $199 (29 Nov)"
+# The Meta-approved template's name on the CX number. "" = no WhatsApp. Set it only once Meta shows it as Active.
+LEAD_TEMPLATE = ""
+# What Chatwoot shows for it ({{1}} = the landing page link that matches their ad; \n = new line). Keep it word for
+# word the approved template.
+# Instagram: the message the lead form makes the lead send us ("... interested in your business ...") gets the
+# welcome reply in templates.js ("leadform"). "on" to send it.
+LEADFORM_IG = "off"
+LEAD_TEMPLATE_TEXT = "Hi, it's Zoey from Reverse! You're in: your $100 off is saved, so your first month of the All-Access Pass is $199 (then $299 a month).\n\nEverything you get is here: {{1}}\n\nWant me to book your first session? Reply with a day and time that suits you.\n\n- Zoey"
 
 # The staff Telegram bot (src/tgbot.js): Chatwoot posts each new Telegram message to /tg-bot and the worker
 # answers in seconds from the CX playbook and the Reverse Academy. Off until the ANTHROPIC_API_KEY and ZOEY_BOT_KEY

@@ -101,6 +101,15 @@ export function tpl(kind, name) {
         "Most people come for their skin or for recovery.\n\n" +
         "What are you looking to work on?"
       );
+    case "leadform":
+      // The message a Meta lead form makes the lead send us on Instagram after they submit it (the user, 2 Dec 2026:
+      // "lets do all 3 now"). Same offer as the welcome email and WhatsApp; the Instagram chat doesn't say which ad
+      // they came from, so it links to the general page. Introduces Zoey, so no sign-off.
+      return (
+        "Hi, it's Zoey from Reverse! You're in: your $100 off is saved, so your first month of the All-Access Pass is $199, then $299 a month.\n\n" +
+        "See everything you get: https://pass.enterreverse.com/welcometoreverse?utm_source=instagram&utm_campaign=leadform_welcome\n\n" +
+        "Want me to book your first session? Reply here with a day and time that suits you."
+      );
     default:
       return null;
   }
@@ -113,6 +122,8 @@ export function kindOf(text, inbox) {
   const t = String(text ?? "").trim();
   if (/^[^\p{L}\p{N}]*trial[^\p{L}\p{N}]*$/iu.test(t)) return "trial";
   if (!CLAIM_INBOXES.has(inbox)) return null;
+  // The Meta lead form's Instagram message ("... interested in your business ..."), Instagram only.
+  if (inbox === INBOX.instagram && /\binterested in (learning more about )?(your|this) business\b/i.test(t) && t.length <= 200) return "leadform";
   // The Red Light chat ad's two taps (22 Nov 2026). The person's tap says "Hi Reverse Team!" and our reply
   // introduces Zoey (the user: "just put Hi Reverse Team! then thats where we'll introduce ourself").
   if (/^(Hi Reverse Team!? )?I['’]d like to (find out|know) more about the red ?light experience( at Reverse)?!?$/i.test(t)) return "red_info";
@@ -127,6 +138,7 @@ export function kindOf(text, inbox) {
  * robot also answers in a chat we've written in before, so people who messaged Reverse in the past still get
  * the instant reply when they tap the ad (the user, 22 Nov 2026). */
 export function isAdTap(text, inbox) {
+  if (kindOf(text, inbox) === "leadform") return true; // a lead form sign-up who has chatted with us before still gets the welcome
   return inbox === INBOX.instagram && /^Hi Reverse Team!?\s/i.test(String(text ?? "").trim()) && kindOf(text, inbox) !== null;
 }
 

@@ -54,7 +54,7 @@ const CHANNEL = { [INBOX.instagram]: "Instagram", [INBOX.waCx]: "WhatsApp", [INB
  * @param {number}  [deps.options.minAgeSecs] and older than this (default 0: answer on the next pass)
  */
 export async function tick({ api, options = {}, log = console.log }) {
-  const { dryRun = true, followups = false, thanks = false, templates = {}, alerts = null, now = Math.floor(Date.now() / 1000), freshSecs = 15 * 60, minAgeSecs = 0, maxThreads = 15, maxSends = 5 } = options;
+  const { dryRun = true, autoReplies = true, followups = false, thanks = false, templates = {}, alerts = null, now = Math.floor(Date.now() / 1000), freshSecs = 15 * 60, minAgeSecs = 0, maxThreads = 15, maxSends = 5 } = options;
   const summary = { checked: 0, autoSent: 0, followupsSent: 0, templatesSent: 0, alertsSent: 0, skipped: 0, errors: [] };
   const tag = dryRun ? "[dry run] " : "";
   let threads = 0;
@@ -69,7 +69,7 @@ export async function tick({ api, options = {}, log = console.log }) {
   for (const status of ["open", "pending"]) {
     for (const c of await api.conversations(status)) convs.set(c.id, c);
   }
-  for (const [cid, c] of convs) {
+  for (const [cid, c] of autoReplies ? convs : []) {
     if (TEAM.has(cid) || c.inbox_id === INBOX.waJooChiat || c.inbox_id === INBOX.telegram) continue; // the store answers its own WhatsApp
     if ((c.last_activity_at ?? 0) <= now - freshSecs) continue;
     // We've written here before: only an Instagram chat ad's tap is still answered (checked below).

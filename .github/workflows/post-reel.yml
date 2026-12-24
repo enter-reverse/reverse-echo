@@ -1,0 +1,93 @@
+# Publish one reel on @enter.reverse. Unpaid: it is a normal post, never an ad.
+#
+# Run by hand: Actions -> post-reel -> Run workflow. Nothing runs it on a timer.
+# With "publish" unticked it only checks the inputs and the account.
+# The video must sit at a public https address while Instagram fetches it.
+# This repo is public, so the caption and the address show in the run.
+
+name: post-reel
+on:
+  workflow_dispatch:
+    inputs:
+      video_url:
+        description: Public https address of the MP4 (max 300 MB, 25 Mbps, 15 min)
+        required: true
+      caption:
+        description: "Caption. Write \\n for a new line"
+        required: true
+      cover_ms:
+        description: Cover frame, in milliseconds from the start
+        default: "0"
+      ai_label:
+        description: Show Instagram's AI label
+        type: boolean
+        default: true
+      publish:
+        description: Really publish it
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# Two runs at once could post the same reel twice.
+concurrency:
+  group: post-reel
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Post the reel
+        env:
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          VIDEO_URL: ${{ inputs.video_url }}
+          CAPTION: ${{ inputs.caption }}
+          COVER_MS: ${{ inputs.cover_ms }}
+          AI_LABEL: ${{ inputs.ai_label }}
+          PUBLISH: ${{ inputs.publish }}
+          API: https://graph.instagram.com/v25.0
+        run: |
+          set -euo pipefail
+          die() { echo "::error::$1"; exit 1; }
+          # The token goes in a header, so it is never part of an address.
+          ig() { curl -sS --max-time 60 -H "Authorization: Bearer $IG_ACCESS_TOKEN" "$@"; }
+          field() { jq -r "$1 // empty" <<<"$2"; }
+
+          [[ "$VIDEO_URL" == https://* ]] || die "video_url must start with https://"
+          [[ "$COVER_MS" =~ ^[0-9]+$ ]] || die "cover_ms must be a whole number"
+          CAPTION="${CAPTION//\\n/$'\n'}"
+          (( ${#CAPTION} <= 2200 )) || die "The caption is over 2,200 characters"
+
+          me=$(ig -G "$API/me" --data-urlencode "fields=user_id,username")
+          [[ "$(field .username "$me")" == enter.reverse ]] || die "Wrong account or bad token: $(field .error.message "$me")"
+          user=$(field .user_id "$me")
+          code=$(curl -sSL -r 0-0 -o /dev/null -w '%{http_code}' "$VIDEO_URL")
+          [[ "$code" == 20? ]] || die "The video address answered $code"
+          printf 'Account: enter.reverse\nCover: %s ms\nAI label: %s\nCaption:\n%s\n' "$COVER_MS" "$AI_LABEL" "$CAPTION"
+          [[ "$PUBLISH" == true ]] || { echo "Check only: nothing was sent to Instagram."; exit 0; }
+
+          made=$(ig -X POST "$API/$user/media" \
+            --data-urlencode "media_type=REELS" --data-urlencode "video_url=$VIDEO_URL" \
+            --data-urlencode "caption=$CAPTION" --data-urlencode "thumb_offset=$COVER_MS" \
+            --data-urlencode "is_ai_generated=$AI_LABEL")
+          id=$(field .id "$made"); [[ -n "$id" ]] || die "Instagram refused the reel: $(field .error.message "$made")"
+
+          state=""
+          for _ in $(seq 60); do
+            s=$(ig -G "$API/$id" --data-urlencode "fields=status_code,status") || s='{}'
+            state=$(field .status_code "$s")
+            [[ "$state" == FINISHED ]] && break
+            [[ "$state" == ERROR || "$state" == EXPIRED ]] && die "Instagram could not process the video: $(field .status "$s")"
+            sleep 10
+          done
+          [[ "$state" == FINISHED ]] || die "Still processing after 10 minutes. Nothing was published."
+
+          # Sent once, never retried: a lost answer may still mean it was published.
+          done_=$(ig -X POST "$API/$user/media_publish" --data-urlencode "creation_id=$id") \
+            || die "No answer to the publish call. Look at the profile before running this again."
+          post=$(field .id "$done_"); [[ -n "$post" ]] || die "Publish refused: $(field .error.message "$done_"). Look at the profile before running this again."
+          live=$(ig -G "$API/$post" --data-urlencode "fields=permalink,timestamp")
+          echo "PUBLISHED: $(field .permalink "$live")"

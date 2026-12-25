@@ -21,6 +21,10 @@ on:
       cover_url:
         description: Public https address of a cover JPEG (max 8 MB, 9:16). Used instead of cover_ms
         default: ""
+      main_grid:
+        description: Also show it on the main profile grid and in followers' feeds. Unticked, it is in the Reels tab only
+        type: boolean
+        default: false
       ai_label:
         description: Show Instagram's AI label
         type: boolean
@@ -50,6 +54,7 @@ jobs:
           CAPTION: ${{ inputs.caption }}
           COVER_MS: ${{ inputs.cover_ms }}
           COVER_URL: ${{ inputs.cover_url }}
+          MAIN_GRID: ${{ inputs.main_grid }}
           AI_LABEL: ${{ inputs.ai_label }}
           PUBLISH: ${{ inputs.publish }}
           API: https://graph.instagram.com/v25.0
@@ -77,12 +82,13 @@ jobs:
           user=$(field .user_id "$me")
           code=$(curl -sSL -r 0-0 -o /dev/null -w '%{http_code}' "$VIDEO_URL")
           [[ "$code" == 20? ]] || die "The video address answered $code"
-          printf 'Account: enter.reverse\nCover: %s\nAI label: %s\nCaption:\n%s\n' "$shown" "$AI_LABEL" "$CAPTION"
+          printf 'Account: enter.reverse\nCover: %s\nMain grid: %s\nAI label: %s\nCaption:\n%s\n' "$shown" "$MAIN_GRID" "$AI_LABEL" "$CAPTION"
           [[ "$PUBLISH" == true ]] || { echo "Check only: nothing was sent to Instagram."; exit 0; }
 
           made=$(ig -X POST "$API/$user/media" \
             --data-urlencode "media_type=REELS" --data-urlencode "video_url=$VIDEO_URL" \
             --data-urlencode "caption=$CAPTION" "${cover[@]}" \
+            --data-urlencode "share_to_feed=$MAIN_GRID" \
             --data-urlencode "is_ai_generated=$AI_LABEL")
           id=$(field .id "$made"); [[ -n "$id" ]] || die "Instagram refused the reel: $(field .error.message "$made")"
 

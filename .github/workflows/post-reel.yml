@@ -18,6 +18,9 @@ on:
       cover_ms:
         description: Cover frame, in milliseconds from the start
         default: "0"
+      cover_url:
+        description: Public https address of a cover JPEG (max 8 MB, 9:16). Used instead of cover_ms
+        default: ""
       ai_label:
         description: Show Instagram's AI label
         type: boolean
@@ -46,6 +49,7 @@ jobs:
           VIDEO_URL: ${{ inputs.video_url }}
           CAPTION: ${{ inputs.caption }}
           COVER_MS: ${{ inputs.cover_ms }}
+          COVER_URL: ${{ inputs.cover_url }}
           AI_LABEL: ${{ inputs.ai_label }}
           PUBLISH: ${{ inputs.publish }}
           API: https://graph.instagram.com/v25.0
@@ -58,6 +62,13 @@ jobs:
 
           [[ "$VIDEO_URL" == https://* ]] || die "video_url must start with https://"
           [[ "$COVER_MS" =~ ^[0-9]+$ ]] || die "cover_ms must be a whole number"
+          cover=(--data-urlencode "thumb_offset=$COVER_MS"); shown="$COVER_MS ms"
+          if [[ -n "$COVER_URL" ]]; then
+            [[ "$COVER_URL" == https://* ]] || die "cover_url must start with https://"
+            seen=$(curl -sSL -o /dev/null -w '%{http_code} %{content_type}' "$COVER_URL")
+            [[ "$seen" == "200 image/jpeg"* ]] || die "The cover address answered $seen, not a JPEG"
+            cover=(--data-urlencode "cover_url=$COVER_URL"); shown="$COVER_URL"
+          fi
           CAPTION="${CAPTION//\\n/$'\n'}"
           (( ${#CAPTION} <= 2200 )) || die "The caption is over 2,200 characters"
 
@@ -66,12 +77,12 @@ jobs:
           user=$(field .user_id "$me")
           code=$(curl -sSL -r 0-0 -o /dev/null -w '%{http_code}' "$VIDEO_URL")
           [[ "$code" == 20? ]] || die "The video address answered $code"
-          printf 'Account: enter.reverse\nCover: %s ms\nAI label: %s\nCaption:\n%s\n' "$COVER_MS" "$AI_LABEL" "$CAPTION"
+          printf 'Account: enter.reverse\nCover: %s\nAI label: %s\nCaption:\n%s\n' "$shown" "$AI_LABEL" "$CAPTION"
           [[ "$PUBLISH" == true ]] || { echo "Check only: nothing was sent to Instagram."; exit 0; }
 
           made=$(ig -X POST "$API/$user/media" \
             --data-urlencode "media_type=REELS" --data-urlencode "video_url=$VIDEO_URL" \
-            --data-urlencode "caption=$CAPTION" --data-urlencode "thumb_offset=$COVER_MS" \
+            --data-urlencode "caption=$CAPTION" "${cover[@]}" \
             --data-urlencode "is_ai_generated=$AI_LABEL")
           id=$(field .id "$made"); [[ -n "$id" ]] || die "Instagram refused the reel: $(field .error.message "$made")"
 

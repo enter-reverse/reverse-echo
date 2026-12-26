@@ -20,10 +20,6 @@ on:
       limit:
         description: How many recent posts to read
         default: "25"
-  # Temporary, for the first run from this branch. Removed before merging.
-  push:
-    branches: [claude/project-thread-u4udkk]
-    paths: [.github/workflows/reel-insights.yml]
 
 permissions:
   contents: read
@@ -36,7 +32,7 @@ jobs:
       - name: Read the numbers and print them encrypted
         env:
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
-          PUBLIC_KEY: ${{ inputs.public_key || 'LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUlJQm9qQU5CZ2txaGtpRzl3MEJBUUVGQUFPQ0FZOEFNSUlCaWdLQ0FZRUF2OW40TnB4bzV4Z1N5a0JMS2hIbAphWEVBMEQ2ZitSbnB1eVlKQTJNbUJ5ZUxXSU16SGpDN3JEbXdKY3JTOU9kc1FQbG5ZcXM1QTRNRGJINU01T0xvCm9EUXNJYzhHNEFBOVd4NGxkRTk2YnNDT3ZBcTVKYlhVSXFVc1FSb3Q4RU5KK3MycjFNT2FpUnNLNS9CUitoMGIKRnVWQjVaekR3SU0yVXdHeUEyNnA1cDhJdklTMDZpMEg2N3V1UkMxWGxQUktOMm01cTRjUmljanJmRHlBazZ0YQpxM2Y4a2R0bFJodElVMmFTTS9ZUFcvei8xeDM0N2poY2prZ1UzRTlaUXlpNkFyWE5Ca2tBVVhCcUtzd1N4a3lxCjY4cllnTU0vemNXbDZoc1ZYYzNpeThGSTFlcnpVV1V5VkcyS2RQaUF6dmxqdjBobEZnSHNjbENwMmh1YlZGNTMKSjdibWpic0hzMDFFV3pHcytMQlI4R2VmaWxvVEJZQ2RBbEZ3T0dtL0pqem43RG9xOXBGWFZFSXBlQ1VXQ0dRMgpGMW1LZG1oV1VrZDdMZmRqUVVZWEdMRnNXUUFqc2d6L2xxZm9qZy9UNzBzNmtZZ0xsZ3VZbDBHMGhJdzArbi9yCkNubE1aMHRhUWd5TE1SV0N0VXVmclN3eUM3bERMT21DRlc5UXJmT1I0NjJWQWdNQkFBRT0KLS0tLS1FTkQgUFVCTElDIEtFWS0tLS0tCg==' }}
+          PUBLIC_KEY: ${{ inputs.public_key }}
           LIMIT: ${{ inputs.limit || '25' }}
           API: https://graph.instagram.com/v25.0
         run: |

@@ -1,0 +1,69 @@
+# Read the numbers of @enter.reverse's recent posts and reels. Read only: every
+# call is a GET, so nothing is posted, changed or sent.
+#
+# This repo is public and so are its logs, and reach and watch time are not
+# public numbers. So the result is encrypted to the public key given as input,
+# and only the holder of the matching private key can read it. To make a pair:
+#   openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out priv.pem
+#   openssl pkey -in priv.pem -pubout | base64 -w0     <- the public_key input
+# To read a run's output, save the KEY and DATA lines to files k and d, then:
+#   base64 -d k | openssl pkeyutl -decrypt -inkey priv.pem -pkeyopt rsa_padding_mode:oaep > pass
+#   openssl enc -d -aes-256-cbc -pbkdf2 -a -A -pass file:pass -in d | gunzip
+
+name: reel-insights
+on:
+  workflow_dispatch:
+    inputs:
+      public_key:
+        description: Base64 of an RSA public key (PEM). The result is encrypted to it
+        required: true
+      limit:
+        description: How many recent posts to read
+        default: "25"
+  # Temporary, for the first run from this branch. Removed before merging.
+  push:
+    branches: [claude/project-thread-u4udkk]
+    paths: [.github/workflows/reel-insights.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Read the numbers and print them encrypted
+        env:
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          PUBLIC_KEY: ${{ inputs.public_key || 'LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUlJQm9qQU5CZ2txaGtpRzl3MEJBUUVGQUFPQ0FZOEFNSUlCaWdLQ0FZRUF2OW40TnB4bzV4Z1N5a0JMS2hIbAphWEVBMEQ2ZitSbnB1eVlKQTJNbUJ5ZUxXSU16SGpDN3JEbXdKY3JTOU9kc1FQbG5ZcXM1QTRNRGJINU01T0xvCm9EUXNJYzhHNEFBOVd4NGxkRTk2YnNDT3ZBcTVKYlhVSXFVc1FSb3Q4RU5KK3MycjFNT2FpUnNLNS9CUitoMGIKRnVWQjVaekR3SU0yVXdHeUEyNnA1cDhJdklTMDZpMEg2N3V1UkMxWGxQUktOMm01cTRjUmljanJmRHlBazZ0YQpxM2Y4a2R0bFJodElVMmFTTS9ZUFcvei8xeDM0N2poY2prZ1UzRTlaUXlpNkFyWE5Ca2tBVVhCcUtzd1N4a3lxCjY4cllnTU0vemNXbDZoc1ZYYzNpeThGSTFlcnpVV1V5VkcyS2RQaUF6dmxqdjBobEZnSHNjbENwMmh1YlZGNTMKSjdibWpic0hzMDFFV3pHcytMQlI4R2VmaWxvVEJZQ2RBbEZ3T0dtL0pqem43RG9xOXBGWFZFSXBlQ1VXQ0dRMgpGMW1LZG1oV1VrZDdMZmRqUVVZWEdMRnNXUUFqc2d6L2xxZm9qZy9UNzBzNmtZZ0xsZ3VZbDBHMGhJdzArbi9yCkNubE1aMHRhUWd5TE1SV0N0VXVmclN3eUM3bERMT21DRlc5UXJmT1I0NjJWQWdNQkFBRT0KLS0tLS1FTkQgUFVCTElDIEtFWS0tLS0tCg==' }}
+          LIMIT: ${{ inputs.limit || '25' }}
+          API: https://graph.instagram.com/v25.0
+        run: |
+          set -euo pipefail
+          [[ "$LIMIT" =~ ^[0-9]+$ ]] || { echo "::error::limit must be a number"; exit 1; }
+          base64 -d <<<"$PUBLIC_KEY" > pub.pem
+          openssl pkey -pubin -in pub.pem -noout || { echo "::error::public_key is not a public key"; exit 1; }
+          # The token goes in a header, so it is never part of an address.
+          ig() { curl -sS --max-time 60 -G -H "Authorization: Bearer $IG_ACCESS_TOKEN" "$@" || echo '{"error":{"message":"no answer"}}'; }
+
+          ig "$API/me" --data-urlencode "fields=username,followers_count,media_count" > me.json
+          ig "$API/me/media" --data-urlencode "limit=$LIMIT" \
+            --data-urlencode "fields=id,permalink,timestamp,caption,media_type,media_product_type,like_count,comments_count" > media.json
+          ig "$API/me/insights" --data-urlencode "metric=online_followers" --data-urlencode "period=lifetime" > online.json
+
+          : > rows.jsonl
+          for id in $(jq -r '.data[]?.id' media.json); do
+            for m in views reach likes comments shares saved total_interactions reposts follows profile_visits \
+                     ig_reels_avg_watch_time ig_reels_video_view_total_time reels_skip_rate; do
+              ig "$API/$id/insights" --data-urlencode "metric=$m" \
+                | jq -c --arg id "$id" --arg m "$m" '{id:$id, m:$m, v:(.data[0].values[0].value // .data[0].total_value.value), e:.error.message}' >> rows.jsonl
+            done
+          done
+
+          jq -n --arg read "$(date -u +%FT%TZ)" --slurpfile me me.json --slurpfile media media.json \
+            --slurpfile online online.json --slurpfile rows rows.jsonl \
+            '{read:$read, me:$me[0], media:$media[0], online:$online[0], insights:$rows}' > out.json
+          openssl rand -hex 32 | tr -d '\n' > pass
+          echo "KEY $(openssl pkeyutl -encrypt -pubin -inkey pub.pem -pkeyopt rsa_padding_mode:oaep -in pass | base64 -w0)"
+          echo "DATA $(gzip -9c out.json | openssl enc -aes-256-cbc -pbkdf2 -a -A -pass file:pass)"
